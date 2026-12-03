@@ -4,6 +4,10 @@ Minimalist desktop app to quickly sort photos and videos with keyboard
 shortcuts on macOS. Personal tool, built for an AZERTY Mac keyboard — the
 interface labels are in French.
 
+![Photo Trier sorting a folder of photos: destination folders with their keys on the left, the current photo on the right](docs/screenshot.jpg)
+
+*Photos in the screenshot: public-domain (CC0) images from Wikimedia Commons.*
+
 ## Features
 
 - Automatically detects files to sort in the `à trier/` ("to sort") folder
