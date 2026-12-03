@@ -30,7 +30,7 @@ HistoryEntry = tuple[Path, Path, int, str | None, int, str | None]
 # ── configuration ────────────────────────────────────────────────────────────
 # Number-row keys on an AZERTY Mac keyboard (unshifted)
 KEYS  = ["&", "é", '"', "'", "(", "§", "è", "!", "ç", "à", ")"]
-INBOX = "à trier"   # source subfolder (created automatically)
+INBOX = "to sort"   # source subfolder (created automatically)
 KEYMAP_FILE = ".photo_trier_keys.json"
 
 IMAGE_EXTS = {
@@ -154,7 +154,7 @@ class App(tk.Tk):
         self.panel.pack_propagate(False)
 
         tk.Label(
-            self.panel, text="DOSSIERS",
+            self.panel, text="FOLDERS",
             bg=PANEL, fg=DIM, font=("Helvetica Neue", 9, "bold"),
             anchor="w", padx=16, pady=16,
         ).pack(fill="x")
@@ -167,13 +167,13 @@ class App(tk.Tk):
             fill="x", padx=12, pady=(12, 8))
 
         # shortcut legend
-        for key, label in [("N", "Nouveau dossier"),
-                            ("⎵", "Répéter dernier"),
-                            ("⇥", "Verrouiller / retirer"),
-                            ("M", "Activer / couper son"),
-                            ("→", "Passer"),
-                            ("⌫", "Annuler"),
-                            ("⎋", "Recharger")]:
+        for key, label in [("N", "New folder"),
+                            ("⎵", "Repeat last"),
+                            ("⇥", "Lock / unlock"),
+                            ("M", "Sound on / off"),
+                            ("→", "Skip"),
+                            ("⌫", "Undo"),
+                            ("⎋", "Reload")]:
             row = tk.Frame(self.panel, bg=PANEL)
             row.pack(fill="x", padx=14, pady=2)
             tk.Label(row, text=key, bg=PANEL, fg=DIM,
@@ -203,7 +203,7 @@ class App(tk.Tk):
         if not self.key_map:
             tk.Label(
                 self.cards_frame,
-                text="Créez des sous-dossiers\ndans « " + INBOX + " »",
+                text="Create subfolders\nin \"" + INBOX + "\"",
                 bg=PANEL, fg=DIM, font=("Helvetica Neue", 10),
                 pady=12, justify="center",
             ).pack(fill="x")
@@ -369,17 +369,17 @@ class App(tk.Tk):
 
         if not self.photos or self.idx >= len(self.photos):
             if self.history:
-                msg = "Toutes les photos sont triées ✓"
+                msg = "All photos sorted ✓"
             elif not self.key_map:
                 msg = (
-                    f"Créez des sous-dossiers dans « {INBOX} »\n"
-                    "pour définir vos catégories,\n"
-                    "puis appuyez sur ⎋ pour recharger."
+                    f"Create subfolders in \"{INBOX}\"\n"
+                    "to define your categories,\n"
+                    "then press ⎋ to reload."
                 )
             else:
                 msg = (
-                    f"Aucune photo dans « {INBOX} ».\n\n"
-                    "Tri pris en charge : images + vidéos courantes"
+                    f"No photos in \"{INBOX}\".\n\n"
+                    "Supported: common image and video formats"
                 )
             self.canvas.create_text(
                 W // 2, H // 2, text=msg,
@@ -401,7 +401,7 @@ class App(tk.Tk):
                 )
                 self.canvas.create_text(
                     W // 2, H // 2 + 18,
-                    text=f"{path.suffix.upper()}  •  aperçu non disponible\ntri et déplacement pris en charge",
+                    text=f"{path.suffix.upper()}  •  preview unavailable\nsorting still works",
                     fill=DIM, font=("Helvetica Neue", 14),
                     justify="center",
                 )
@@ -417,8 +417,8 @@ class App(tk.Tk):
             self.canvas.create_text(
                 W // 2, H // 2,
                 text=(
-                    f"Aperçu indisponible\n{path.name}\n\n"
-                    f"{path.suffix.upper()} reconnu, tri possible\n\n{e}"
+                    f"Preview unavailable\n{path.name}\n\n"
+                    f"{path.suffix.upper()} recognised, sorting still works\n\n{e}"
                 ),
                 fill=DIM, font=("Helvetica Neue", 14), justify="center",
             )
@@ -591,11 +591,11 @@ class App(tk.Tk):
                     anchor="center",
                     image=self._img_ref,
                 )
-                sound_state = "son actif" if not self.video_muted else "muet"
+                sound_state = "sound on" if not self.video_muted else "muted"
                 self.canvas.create_text(
                     self.canvas.winfo_width() // 2,
                     self.canvas.winfo_height() - 26,
-                    text=f"VIDEO {self._current_video_path.suffix.upper()}  •  M pour {('couper' if not self.video_muted else 'activer')} le son  •  {sound_state}",
+                    text=f"VIDEO {self._current_video_path.suffix.upper()}  •  M to {('mute' if not self.video_muted else 'unmute')}  •  {sound_state}",
                     fill=DIM, font=("Helvetica Neue", 12),
                     justify="center",
                 )
@@ -684,15 +684,15 @@ class App(tk.Tk):
         # last action + batch-mode hint
         if self.last:
             s = f"  ×{self.streak}" if self.streak > 1 else ""
-            mode = f"    ⇥ verrouillé sur {self.locked}" if self.locked else ""
-            self.lbl_action.configure(text=f"→ {self.last}{s}    ⎵ pour répéter{mode}")
+            mode = f"    ⇥ locked on {self.locked}" if self.locked else ""
+            self.lbl_action.configure(text=f"→ {self.last}{s}    ⎵ to repeat{mode}")
         elif self.locked:
-            self.lbl_action.configure(text=f"⇥ verrouillé sur {self.locked}")
+            self.lbl_action.configure(text=f"⇥ locked on {self.locked}")
         else:
             self.lbl_action.configure(text="")
 
         # left panel stats
-        stats = [f"{n} restant(s)", f"{done} trié(s) cette session"]
+        stats = [f"{n} left", f"{done} sorted this session"]
         if n:
             stats.append(f"position {pos} / {n}")
         self.lbl_stats.configure(text="\n".join(stats))
@@ -700,8 +700,8 @@ class App(tk.Tk):
     def _prompt_new_folder(self):
         """Prompt for a name and create a new subfolder in the inbox."""
         name = simpledialog.askstring(
-            "Nouveau dossier",
-            "Nom du sous-dossier :",
+            "New folder",
+            "Subfolder name:",
             parent=self,
         )
         if name is None:
@@ -709,19 +709,19 @@ class App(tk.Tk):
 
         folder = name.strip()
         if not folder:
-            messagebox.showerror("Nom invalide", "Le nom du dossier ne peut pas être vide.", parent=self)
+            messagebox.showerror("Invalid name", "The folder name cannot be empty.", parent=self)
             return
         if any(ch in folder for ch in ("/", "\\")):
             messagebox.showerror(
-                "Nom invalide",
-                "Le nom du dossier ne doit pas contenir '/' ou '\\'.",
+                "Invalid name",
+                "The folder name cannot contain '/' or '\\'.",
                 parent=self,
             )
             return
 
         path = self.base / folder
         if path.exists():
-            messagebox.showinfo("Déjà présent", f"Le dossier « {folder} » existe déjà.", parent=self)
+            messagebox.showinfo("Already exists", f"The folder \"{folder}\" already exists.", parent=self)
             return
 
         path.mkdir()
@@ -729,10 +729,10 @@ class App(tk.Tk):
 
         if folder in self.key_map.values():
             key = next(k for k, v in self.key_map.items() if v == folder)
-            self.lbl_action.configure(text=f"+ dossier créé : {folder}    touche {key}")
+            self.lbl_action.configure(text=f"+ folder created: {folder}    key {key}")
         else:
             self.lbl_action.configure(
-                text=f"+ dossier créé : {folder}    aucune touche libre"
+                text=f"+ folder created: {folder}    no free key"
             )
 
     # ═══════════════════════════════════════════════════════════════════════════

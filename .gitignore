@@ -5,5 +5,5 @@ __pycache__/
 venv/
 
 # Local runtime data
-à trier/
+to sort/
 .photo_trier_keys.json

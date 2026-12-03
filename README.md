@@ -1,8 +1,7 @@
 # Photo Trier
 
 Minimalist desktop app to quickly sort photos and videos with keyboard
-shortcuts on macOS. Personal tool, built for an AZERTY Mac keyboard — the
-interface labels are in French.
+shortcuts on macOS. Personal tool, built for an AZERTY Mac keyboard.
 
 ![Photo Trier sorting a folder of photos: destination folders with their keys on the left, the current photo on the right](docs/screenshot.jpg)
 
@@ -10,8 +9,8 @@ interface labels are in French.
 
 ## Features
 
-- Automatically detects files to sort in the `à trier/` ("to sort") folder
-- Maps subfolders to AZERTY Mac keys
+- Automatically detects files to sort in the `to sort/` folder
+- Maps subfolders to the number-row keys of an AZERTY Mac keyboard
 - Moves the current media file to the right folder with a single keystroke
 - Locks the last used folder for sorting a run of similar photos
 - Plays videos inline in the app
@@ -40,13 +39,13 @@ python3 -m pip install -r requirements.txt
 python3 trier.py
 ```
 
-On first launch, the app automatically creates the `à trier/` folder if it
+On first launch, the app automatically creates the `to sort/` folder if it
 doesn't exist yet.
 
 ## Usage
 
-1. Drop the photos and videos to sort into `à trier/`
-2. Create the destination subfolders inside `à trier/`
+1. Drop the photos and videos to sort into `to sort/`
+2. Create the destination subfolders inside `to sort/`
 3. Launch the app
 4. Use the shortcuts shown in the left-hand column
 
@@ -73,7 +72,7 @@ and `ffmpeg` for videos.
 
 ## Notes
 
-- The `à trier/` folder is excluded from Git to avoid publishing personal
+- The `to sort/` folder is excluded from Git to avoid publishing personal
   media.
 - Key bindings are saved to `.photo_trier_keys.json`, also excluded from Git.
 - Built for local personal use; it doesn't depend on any remote service.
