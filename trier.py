@@ -8,8 +8,8 @@ Run with: python trier.py
 from __future__ import annotations
 
 import json
-import subprocess
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageTk, ExifTags
+    from PIL import Image, ImageOps, ImageTk
 except ImportError:
     print("Pillow is required: pip install Pillow", file=sys.stderr)
     sys.exit(1)
@@ -61,23 +61,6 @@ GOLD     = "#d4a72c"
 
 
 # ── utilities ─────────────────────────────────────────────────────────────────
-def _auto_rotate(img: Image.Image) -> Image.Image:
-    """Fix EXIF orientation."""
-    try:
-        exif = img._getexif()  # type: ignore[attr-defined]
-        if not exif:
-            return img
-        for tag_id, val in exif.items():
-            if ExifTags.TAGS.get(tag_id) == "Orientation":
-                ops = {3: 180, 6: 270, 8: 90}
-                if val in ops:
-                    img = img.rotate(ops[val], expand=True)
-                break
-    except Exception:
-        pass
-    return img
-
-
 def _safe_dest(p: Path) -> Path:
     """Return p, or p_1, p_2 … if the file already exists."""
     if not p.exists():
@@ -88,6 +71,15 @@ def _safe_dest(p: Path) -> Path:
         if not q.exists():
             return q
         n += 1
+
+
+def _stop_process(proc: subprocess.Popen) -> None:
+    proc.terminate()
+    try:
+        proc.wait(timeout=0.5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
 
 
 def _cache_key(path: Path) -> str:
@@ -408,7 +400,7 @@ class App(tk.Tk):
             return
         self._stop_video_playback()
         try:
-            img = _auto_rotate(Image.open(path))
+            img = ImageOps.exif_transpose(Image.open(path))
             img.thumbnail((W - 32, H - 32), Image.LANCZOS)
             self._img_ref = ImageTk.PhotoImage(img)
             self.canvas.create_image(W // 2, H // 2, anchor="center",
@@ -496,37 +488,19 @@ class App(tk.Tk):
 
     def _stop_audio(self):
         """Stop the current audio playback."""
-        if not self._audio_proc:
-            return
-        try:
-            self._audio_proc.terminate()
-            self._audio_proc.wait(timeout=0.5)
-        except Exception:
-            try:
-                self._audio_proc.kill()
-            except Exception:
-                pass
-        self._audio_proc = None
+        if self._audio_proc:
+            _stop_process(self._audio_proc)
+            self._audio_proc = None
 
     def _stop_video_playback(self):
         """Cleanly stop video playback."""
         self._stop_audio()
         self._video_generation += 1
         if self._video_after_id:
-            try:
-                self.after_cancel(self._video_after_id)
-            except Exception:
-                pass
+            self.after_cancel(self._video_after_id)
             self._video_after_id = None
         if self._video_proc:
-            try:
-                self._video_proc.terminate()
-                self._video_proc.wait(timeout=0.5)
-            except Exception:
-                try:
-                    self._video_proc.kill()
-                except Exception:
-                    pass
+            _stop_process(self._video_proc)
             self._video_proc = None
         with self._video_frame_lock:
             self._video_pending_frame = None
@@ -534,42 +508,32 @@ class App(tk.Tk):
         self._current_video_path = None
         self._current_video_size = None
 
-    def _video_reader(self, path: Path, size: tuple[int, int], generation: int):
-        """Read RGB frames from ffmpeg."""
+    def _start_decoder(self, path: Path, size: tuple[int, int]) -> subprocess.Popen:
+        """Decode the video to raw RGB frames of the given size, in real time."""
         width, height = size
-        frame_bytes = width * height * 3
         cmd = [
             "ffmpeg",
             "-hide_banner",
             "-loglevel", "error",
+            "-re",
             "-i", str(path),
             "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black",
             "-f", "rawvideo",
             "-pix_fmt", "rgb24",
             "-",
         ]
-        try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        except Exception:
-            return
-        self._video_proc = proc
-        try:
-            while generation == self._video_generation and proc.stdout:
-                chunk = proc.stdout.read(frame_bytes)
-                if len(chunk) != frame_bytes:
-                    break
+        return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+    def _read_frames(self, proc: subprocess.Popen, frame_bytes: int, generation: int):
+        """Keep the latest decoded frame until the video ends or is replaced."""
+        with proc:
+            while len(chunk := proc.stdout.read(frame_bytes)) == frame_bytes:
                 with self._video_frame_lock:
+                    if generation != self._video_generation:
+                        break
                     self._video_pending_frame = chunk
-        except Exception:
-            pass
-        finally:
-            try:
-                if proc.poll() is None:
-                    proc.terminate()
-            except Exception:
-                pass
-            if self._video_proc is proc:
-                self._video_proc = None
+        if self._video_proc is proc:
+            self._video_proc = None
 
     def _pump_video_frame(self, fps: float):
         """Update the displayed video frame."""
@@ -581,26 +545,23 @@ class App(tk.Tk):
                 payload = self._video_pending_frame
                 self._video_pending_frame = None
         if payload and size and self._current_video_path:
-            try:
-                image = Image.frombytes("RGB", size, payload)
-                self._img_ref = ImageTk.PhotoImage(image)
-                self.canvas.delete("all")
-                self.canvas.create_image(
-                    self.canvas.winfo_width() // 2,
-                    self.canvas.winfo_height() // 2 - 12,
-                    anchor="center",
-                    image=self._img_ref,
-                )
-                sound_state = "sound on" if not self.video_muted else "muted"
-                self.canvas.create_text(
-                    self.canvas.winfo_width() // 2,
-                    self.canvas.winfo_height() - 26,
-                    text=f"VIDEO {self._current_video_path.suffix.upper()}  •  M to {('mute' if not self.video_muted else 'unmute')}  •  {sound_state}",
-                    fill=DIM, font=("Helvetica Neue", 12),
-                    justify="center",
-                )
-            except Exception:
-                pass
+            image = Image.frombytes("RGB", size, payload)
+            self._img_ref = ImageTk.PhotoImage(image)
+            self.canvas.delete("all")
+            self.canvas.create_image(
+                self.canvas.winfo_width() // 2,
+                self.canvas.winfo_height() // 2 - 12,
+                anchor="center",
+                image=self._img_ref,
+            )
+            sound = "M to unmute  •  muted" if self.video_muted else "M to mute  •  sound on"
+            self.canvas.create_text(
+                self.canvas.winfo_width() // 2,
+                self.canvas.winfo_height() - 26,
+                text=f"VIDEO {self._current_video_path.suffix.upper()}  •  {sound}",
+                fill=DIM, font=("Helvetica Neue", 12),
+                justify="center",
+            )
         if self._video_proc or payload is not None:
             self._video_after_id = self.after(interval, lambda: self._pump_video_frame(fps))
         else:
@@ -626,9 +587,10 @@ class App(tk.Tk):
         self._video_frame_size = frame_size
         self._video_started_at = time.monotonic()
         generation = self._video_generation
+        self._video_proc = self._start_decoder(path, frame_size)
         threading.Thread(
-            target=self._video_reader,
-            args=(path, frame_size, generation),
+            target=self._read_frames,
+            args=(self._video_proc, frame_size[0] * frame_size[1] * 3, generation),
             daemon=True,
         ).start()
         if not self.video_muted:
